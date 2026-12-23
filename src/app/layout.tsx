@@ -8,9 +8,15 @@ import "./globals.css";
 const body = Hanken_Grotesk({ subsets: ["latin", "latin-ext"], variable: "--font-body", display: "swap" });
 const heading = Bricolage_Grotesque({ subsets: ["latin", "latin-ext"], variable: "--font-heading", display: "swap" });
 
+const summary = "A school platform that shows teachers which students could use a check-in, and exactly why.";
+
 export const metadata: Metadata = {
+  // Link previews need absolute addresses. The picture is opengraph-image.png in this folder.
+  metadataBase: new URL(process.env.APP_URL || "http://localhost:3000"),
   title: { default: "EDUVANCE AI", template: "%s | EDUVANCE AI" },
-  description: "A school platform that shows teachers which students could use a check-in, and exactly why.",
+  description: summary,
+  openGraph: { type: "website", siteName: "EDUVANCE AI", title: "EDUVANCE AI", description: summary },
+  twitter: { card: "summary_large_image" },
 };
 export const viewport: Viewport = { themeColor: "#101828" };
 

@@ -51,7 +51,7 @@ Seeding deletes and recreates the school with the code `NORTHFIELD` and the demo
 | `STRIPE_SECRET_KEY` | Optional, `sk_test_` only |
 
 3. The function region is already set next to the database, in `vercel.json` (`cle1`). Change it if the database moves.
-4. Deploy, then open `/api/health`. It returns `{"status":"ok"}` when the database answers.
+4. Deploy. Settings added later only take effect after a redeploy. Then open `/api/health`. It returns `{"status":"ok"}` when the database answers.
 
 Create a session key with:
 
