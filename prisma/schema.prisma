@@ -599,10 +599,19 @@ model FileAsset {
   assignment    Assignment?    @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
   submission    Submission?    @relation(fields: [submissionId], references: [id], onDelete: Cascade)
   portfolioItem PortfolioItem? @relation(fields: [portfolioItemId], references: [id], onDelete: Cascade)
+  blob          FileBlob?
 
   @@index([studentId])
   @@index([assignmentId])
   @@index([submissionId])
+}
+
+/// File contents, kept apart from FileAsset so listing files never loads them. Unused when a storage bucket is configured.
+model FileBlob {
+  storageKey String @id
+  data       Bytes
+
+  asset FileAsset @relation(fields: [storageKey], references: [storageKey], onDelete: Cascade)
 }
 
 // ───────────────────────── Finance ─────────────────────────

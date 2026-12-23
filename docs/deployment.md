@@ -1,19 +1,21 @@
-# Deployment: Vercel and Supabase
+# Deployment: Vercel and Neon
 
-These steps have not been run against live accounts. The production build and the migration were tested locally. Allow time for a rehearsal.
+The Neon database is set up and tested. The Vercel steps have not been run yet, so allow time for a rehearsal.
 
-## 1. Supabase
+## 1. Neon
 
-1. Create a project in the region closest to the school.
-2. Under **Connect**, copy two connection strings:
-   - transaction pooler, port 6543, for `DATABASE_URL`
-   - session pooler or direct, port 5432, for `DIRECT_URL`
-3. Under **Storage**, create a bucket named `eduvance-files`. Leave **Public bucket** off.
-4. Copy the project URL and the service role key. The key bypasses every rule, so it belongs only in server settings.
+The project `eduvance-ai` (region `aws-us-east-2`) already has the tables and the demo school, and `.env` already points at it. To start over with another Neon project, open **Connect** in its dashboard and copy two strings into `.env`:
+
+- **Connection pooling** on, for `DATABASE_URL`. The host contains `-pooler`. End it with `?sslmode=verify-full`.
+- **Connection pooling** off, for `DIRECT_URL`. Only migrations use it.
+
+Uploaded files are stored in the same database, so nothing else is needed. For heavy use, set the three `SUPABASE_` variables and new files go to a private Supabase bucket instead. Files already in the database keep working.
+
+If your computer reports `P1001: Can't reach database server`, your internet provider's DNS may be refusing Neon's address. Set your Wi-Fi DNS to `1.1.1.1` or `8.8.8.8`. This does not affect Vercel.
 
 ## 2. Create the tables
 
-Put both connection strings in your local `.env`, then run:
+Already done for the project above. For a new database, or after a new migration, run:
 
 ```powershell
 npm run db:migrate
@@ -40,16 +42,15 @@ Seeding deletes and recreates the school with the code `NORTHFIELD` and the demo
 
 | Variable | Value |
 | --- | --- |
-| `DATABASE_URL` | Pooled string, port 6543 |
-| `DIRECT_URL` | Port 5432 |
+| `DATABASE_URL` | Same as in `.env`, the pooled string |
 | `AUTH_SECRET` | A new random value, not the local one |
 | `APP_URL` | `https://your-domain`, no trailing slash |
 | `DEMO_MODE` | `true` for a public demo, `false` for a school |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET` | From step 1. Without them uploads are lost |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET` | Optional file storage |
 | `ANTHROPIC_API_KEY` | Optional |
 | `STRIPE_SECRET_KEY` | Optional, `sk_test_` only |
 
-3. Choose the function region next to the database.
+3. The function region is already set next to the database, in `vercel.json` (`cle1`). Change it if the database moves.
 4. Deploy, then open `/api/health`. It returns `{"status":"ok"}` when the database answers.
 
 Create a session key with:
@@ -68,7 +69,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
 ## Going back
 
-Vercel can promote an earlier deployment at once. Database changes do not roll back with it, so take a Supabase backup before each migration.
+Vercel can promote an earlier deployment at once. Database changes do not roll back with it, so create a Neon branch or snapshot before each migration.
 
 ## Before a real school uses it
 

@@ -96,6 +96,8 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 
 ## Tests
 
+The integration and browser suites always use a separate local test database, never the one in `.env`. Start it first with `npm run db:start` in another terminal.
+
 | Suite | Command | Result on 23 December 2026 |
 | --- | --- | --- |
 | Types | `npm run typecheck` | No errors |
@@ -111,7 +113,7 @@ Automated accessibility checks find only part of all problems. Nobody has tested
 
 ## Known limits
 
-- **Not tested with live services.** Claude, Stripe and Supabase Storage are coded but were never called, because no keys were available. Nothing has been deployed.
+- **Not tested with live services.** Claude, Stripe and Supabase Storage are coded but were never called, because no keys were available. The database runs on Neon. Nothing has been deployed.
 - **The support score is not validated.** Its weights are reasoned choices. A school should compare them with its own past data before relying on them.
 - **Stripe confirms on return only.** A parent who pays and closes the tab before returning is not recorded. Add a webhook before real use.
 - **Translation covers part of the interface.** Navigation, sign-in, landing page, assistant and roadmap are in five languages. Other pages are in English, and so is the offline library.
@@ -122,5 +124,5 @@ Automated accessibility checks find only part of all problems. Nobody has tested
 ## More
 
 - [Architecture, database and security](docs/architecture.md)
-- [Deployment to Vercel and Supabase](docs/deployment.md)
+- [Deployment to Vercel and Neon](docs/deployment.md)
 - [Hackathon pack: pitch, demo script, judge questions](docs/hackathon.md)

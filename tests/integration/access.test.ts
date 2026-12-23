@@ -129,6 +129,7 @@ describe("api routes", () => {
     const saved = await run(students.uploadDocument, { studentId: student.studentId ?? "", label: "Record", file: new File(["Confidential note for staff"], "note.txt", { type: "text/plain" }) });
     expect(saved).toMatchObject({ ok: true });
     const file = await db.fileAsset.findFirstOrThrow({ where: { studentId: student.studentId, label: "Record" }, orderBy: { createdAt: "desc" } });
+    expect(await db.fileBlob.count({ where: { storageKey: file.storageKey } }), "contents are in the database").toBe(1);
     const ok = await getFile(get("/x"), ctx({ id: file.id }));
     expect(ok.status).toBe(200);
     expect(ok.headers.get("content-disposition")).toMatch(/^attachment/);
@@ -137,6 +138,7 @@ describe("api routes", () => {
     await as(ADMIN);
     expect((await run(students.deleteDocument, { id: file.id })).ok).toBe(true);
     expect((await getFile(get("/x"), ctx({ id: file.id }))).status).toBe(404);
+    expect(await db.fileBlob.count({ where: { storageKey: file.storageKey } }), "contents are deleted too").toBe(0);
   });
   it("makes a real PDF report card for the family", async () => {
     await as(PARENT);

@@ -66,7 +66,7 @@ Every action is built with `memberAction` in `src/server/action.ts`. In this ord
 
 ## Database
 
-42 tables. The full definition is in [prisma/schema.prisma](../prisma/schema.prisma).
+43 tables. The full definition is in [prisma/schema.prisma](../prisma/schema.prisma).
 
 ```mermaid
 erDiagram
@@ -101,7 +101,7 @@ The remaining tables cover enrolment history, timetable, calendar, files, schola
 - **Tenant isolation.** School records carry an `institutionId`, directly or through their parent, and every query starts from a scope.
 - **Uniqueness in the database.** One attendance mark for each student, day and session. One result for each student and paper. One payment for each provider reference.
 - **Races.** Payments and student numbers are issued under a lock. Tests fire them in parallel.
-- **Row-level security** is on for all tables with no policies. On Supabase this closes the public data API. The app connects as the table owner, which RLS does not restrict, so the app's own scoping is what separates schools.
+- **Row-level security** is on for all tables with no policies. On hosts that offer a public data API, such as Neon and Supabase, this keeps it closed. The app connects as the table owner, which RLS does not restrict, so the app's own scoping is what separates schools.
 
 ## Security
 

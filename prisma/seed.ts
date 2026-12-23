@@ -3,6 +3,7 @@
  * are relative to today so the demo always looks current. The script resets only the
  * demo institution and the demo super administrator.
  */
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 if (existsSync(".env") && !process.env.DATABASE_URL) process.loadEnvFile(".env");
 
@@ -105,6 +106,22 @@ const SUBJECTS: Record<string, { code: string; course: "SCI" | "CORE"; topics: s
 };
 const SUBJECT_NAMES = Object.keys(SUBJECTS);
 
+/**
+ * Runs queries a few at a time and keeps their order. Prisma queries start only when awaited,
+ * so a list of them is still waiting. One by one, a remote database would take minutes.
+ */
+async function inParallel<T>(queries: PromiseLike<T>[], limit = 8): Promise<T[]> {
+  const results = new Array<T>(queries.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: limit }, async () => {
+    while (next < queries.length) {
+      const i = next++;
+      results[i] = await queries[i];
+    }
+  }));
+  return results;
+}
+
 async function main() {
   const { db } = await import("../src/server/db");
   const { assessStudents, saveSnapshots } = await import("../src/server/academics");
@@ -129,10 +146,9 @@ async function main() {
   const admin = await db.user.create({ data: { institutionId, email: "admin@northfield.example", name: "Amara Osei", roleKey: "INSTITUTION_ADMIN", passwordHash } });
 
   // ── Teachers, courses, subjects, classes ──
-  const teachers: { id: string; userId: string }[] = [];
-  for (const [i, t] of TEACHERS.entries()) {
-    teachers.push(
-      await db.teacher.create({
+  const teachers: { id: string; userId: string }[] = await inParallel(
+    TEACHERS.map((t, i) =>
+      db.teacher.create({
         data: {
           employeeNo: `T-${String(i + 1).padStart(3, "0")}`, designation: t.designation, department: t.subject, phone: `+31 10 555 01${10 + i}`,
           joinedAt: addDays(today, -400 - i * 210),
@@ -140,37 +156,31 @@ async function main() {
           user: { create: { institutionId, email: t.email, name: t.name, roleKey: "TEACHER", passwordHash } },
         },
       }),
-    );
-  }
+    ),
+  );
   const core = await db.course.create({ data: { institutionId, code: "CORE", name: "Core programme", description: "Mathematics and English for every student." } });
   const science = await db.course.create({ data: { institutionId, code: "SCI", name: "Science and computing", description: "Physics, Chemistry and Computer Science." } });
-  const subjects = [];
-  for (const name of SUBJECT_NAMES) {
-    subjects.push(await db.subject.create({ data: { institutionId, name, code: SUBJECTS[name].code, courseId: SUBJECTS[name].course === "SCI" ? science.id : core.id } }));
-  }
-  const classes = [];
-  for (const [i, c] of [
+  const subjects = await inParallel(SUBJECT_NAMES.map((name) =>
+    db.subject.create({ data: { institutionId, name, code: SUBJECTS[name].code, courseId: SUBJECTS[name].course === "SCI" ? science.id : core.id } })));
+  const classes = await Promise.all([
     { name: "Grade 10-A", grade: 10, section: "A", room: "201", lead: 0 },
     { name: "Grade 10-B", grade: 10, section: "B", room: "202", lead: 1 },
     { name: "Grade 9-A", grade: 9, section: "A", room: "105", lead: 3 },
-  ].entries()) {
+  ].map(async (c, i) => {
     const created = await db.class.create({
       data: { institutionId, name: c.name, grade: c.grade, section: c.section, room: c.room, capacity: 24, classTeacherId: teachers[c.lead].id },
     });
-    const links = [];
-    for (const [s, subject] of subjects.entries()) {
-      links.push(await db.classSubject.create({ data: { institutionId, classId: created.id, subjectId: subject.id, teacherId: teachers[s].id } }));
-    }
-    classes.push({ ...created, index: i, links });
-  }
+    const links = await inParallel(subjects.map((subject, s) =>
+      db.classSubject.create({ data: { institutionId, classId: created.id, subjectId: subject.id, teacherId: teachers[s].id } })));
+    return { ...created, index: i, links };
+  }));
 
   // ── Students and guardians ──
-  const students: ({ id: string; userId: string | null; firstName: string; cls: (typeof classes)[number]; index: number } & (typeof PEOPLE)[number])[] = [];
-  for (const [i, p] of PEOPLE.entries()) {
+  const newStudents = PEOPLE.map((p, i) => {
     const cls = classes[Math.floor(i / 10)];
     const slug = `${p.first}.${p.last}`.toLowerCase();
     const email = i === 0 ? "student@northfield.example" : `${slug}@northfield.example`;
-    const student = await db.student.create({
+    return db.student.create({
       data: {
         studentNo: `NIS-${year}-${String(i + 1).padStart(4, "0")}`, rollNo: (i % 10) + 1, firstName: p.first, lastName: p.last,
         dateOfBirth: new Date(Date.UTC(today.getUTCFullYear() - (cls.grade + 5), Math.floor(rand() * 12), 1 + Math.floor(rand() * 28))),
@@ -181,18 +191,17 @@ async function main() {
         enrollments: { create: [{ courseId: core.id, academicYear }, { courseId: science.id, academicYear }] },
       },
     });
-    students.push({ ...student, ...p, index: i, cls });
-  }
-  for (const [name, email, occupation, children, relation] of GUARDIANS) {
-    await db.guardian.create({
+  });
+  const students = (await inParallel(newStudents)).map((student, i) => ({ ...student, ...PEOPLE[i], index: i, cls: classes[Math.floor(i / 10)] }));
+  await inParallel(GUARDIANS.map(([name, email, occupation, children, relation]) =>
+    db.guardian.create({
       data: {
         name, email, occupation, phone: `+31 6 5551 ${1000 + Math.floor(rand() * 8999)}`,
         institution: { connect: { id: institutionId } },
         user: { create: { institutionId, email, name, roleKey: "GUARDIAN", passwordHash } },
         students: { create: children.map((c) => ({ studentId: students[c].id, relation, isPrimary: true })) },
       },
-    });
-  }
+    })));
   const [maya] = students;
 
   // ── Attendance: about 12 weeks up to the last school day before today ──
@@ -253,6 +262,8 @@ async function main() {
     if (s.pattern === "recovered") v += step * 7;
     return v;
   };
+  const papers: Prisma.ExamPaperCreateManyInput[] = [];
+  const results: Prisma.ResultCreateManyInput[] = [];
   for (const e of exams) {
     const start = schoolDay(e.offset);
     const dates: Date[] = [];
@@ -264,38 +275,37 @@ async function main() {
     });
     for (const cls of classes) {
       for (const [k, link] of cls.links.entries()) {
-        const paper = await db.examPaper.create({
-          data: { examinationId: exam.id, classSubjectId: link.id, date: dates[k], startMinute: 9 * 60 + 30, durationMin: maxMarks === 50 ? 60 : 120, room: cls.room, maxMarks, passMarks: maxMarks * 0.4 },
-        });
+        const paperId = randomUUID();
+        papers.push({ id: paperId, examinationId: exam.id, classSubjectId: link.id, date: dates[k], startMinute: 9 * 60 + 30, durationMin: maxMarks === 50 ? 60 : 120, room: cls.room, maxMarks, passMarks: maxMarks * 0.4 });
         if (e.status === "SCHEDULED") continue;
         if (e.status === "MARKING" && k === 0) continue; // Mathematics is left for the live demo
-        await db.result.createMany({
-          data: students.filter((s) => s.cls.id === cls.id).map((s) => {
-            const percent = clamp(expected(s, k, e.step) + between(-4, 4), 18, 99);
-            return { paperId: paper.id, studentId: s.id, marks: Math.round((percent / 100) * maxMarks), enteredById: teachers[k].userId };
-          }),
-        });
+        for (const s of students.filter((x) => x.cls.id === cls.id)) {
+          const percent = clamp(expected(s, k, e.step) + between(-4, 4), 18, 99);
+          results.push({ paperId, studentId: s.id, marks: Math.round((percent / 100) * maxMarks), enteredById: teachers[k].userId });
+        }
       }
     }
   }
+  await db.examPaper.createMany({ data: papers });
+  await db.result.createMany({ data: results });
 
   // ── Assignments and submissions ──
   const feedback = ["Clear working. Show the final check next time.", "Good start. Revisit the second part and compare with the class notes.", "Strong answer with well-chosen evidence.", "The method is right. Watch the units and signs."];
+  const assignments: Prisma.AssignmentCreateManyInput[] = [];
+  const submissions: Prisma.SubmissionCreateManyInput[] = [];
   for (const cls of classes) {
     for (const [k, link] of cls.links.entries()) {
       const subject = SUBJECT_NAMES[k];
       for (const [n, offset] of [-36 + k * 2, -13 + k * 2, 4 + k].entries()) {
         const topic = SUBJECTS[subject].topics[n];
         const due = at(schoolDay(offset), 22);
-        const assignment = await db.assignment.create({
-          data: {
-            institutionId, classSubjectId: link.id, topic, title: `${topic}: practice set`,
-            instructions: `Answer all questions on ${topic.toLowerCase()}. Show your working or reasoning for each one, and finish with two sentences on what you found hardest.`,
-            dueAt: due, maxPoints: 20, createdAt: addDays(due, -9),
-          },
+        const assignmentId = randomUUID();
+        assignments.push({
+          id: assignmentId, institutionId, classSubjectId: link.id, topic, title: `${topic}: practice set`,
+          instructions: `Answer all questions on ${topic.toLowerCase()}. Show your working or reasoning for each one, and finish with two sentences on what you found hardest.`,
+          dueAt: due, maxPoints: 20, createdAt: addDays(due, -9),
         });
         const upcoming = offset > 0;
-        const rows: Prisma.SubmissionCreateManyInput[] = [];
         for (const s of students.filter((x) => x.cls.id === cls.id)) {
           let skip = s.pattern === "strong" ? 0 : 0.06;
           if (s.pattern === "slipping") skip = n === 1 ? 0.6 : 0.1;
@@ -308,8 +318,8 @@ async function main() {
           const isLate = !upcoming && rand() < (s.pattern === "slipping" || s.pattern === "late" ? 0.35 : 0.06);
           const graded = !upcoming && !(n === 1 && s.index % 3 === 0);
           const percent = weakSpot ?? clamp(expected(s, k, n) + between(-9, 9), 20, 100);
-          rows.push({
-            assignmentId: assignment.id, studentId: s.id,
+          submissions.push({
+            assignmentId, studentId: s.id,
             content: `My answers for ${topic.toLowerCase()} are worked through below, with the steps I used for each question. The hardest part was deciding which method to start with.`,
             submittedAt: upcoming ? at(addDays(today, -1), 17) : isLate ? at(addDays(due, 1), 10) : at(addDays(due, -1), 18),
             status: graded ? "GRADED" : isLate ? "LATE" : "SUBMITTED",
@@ -317,10 +327,11 @@ async function main() {
             feedback: graded ? pick(feedback) : null, gradedAt: graded ? at(addDays(due, 3), 16) : null, gradedById: graded ? teachers[k].userId : null,
           });
         }
-        await db.submission.createMany({ data: rows });
       }
     }
   }
+  await db.assignment.createMany({ data: assignments });
+  await db.submission.createMany({ data: submissions });
 
   // ── Timetable: a rotation that never double-books a teacher or a room ──
   const slots: Prisma.TimetableSlotCreateManyInput[] = [];
@@ -353,6 +364,8 @@ async function main() {
     structures.push({ ...(await db.feeStructure.create({ data: { ...rest, institutionId, dueDate: addDays(today, offset), academicYear } })), offset, paid });
   }
   let receipt = 1;
+  const fees: Prisma.FeeCreateManyInput[] = [];
+  const payments: Prisma.PaymentCreateManyInput[] = [];
   for (const s of students) {
     for (const f of structures) {
       if (f.grade !== null && f.grade !== s.cls.grade) continue;
@@ -364,16 +377,18 @@ async function main() {
       const partial = !settled && f.offset < 0 && (s.index === 0 || rand() < 0.4);
       const status: FeeStatus = settled ? "PAID" : partial ? "PARTIAL" : "PENDING";
       const paidAt = at(addDays(today, Math.min(-1, f.offset - Math.floor(between(1, 14)))), 11);
-      await db.fee.create({
-        data: {
-          institutionId, studentId: s.id, feeStructureId: f.id, title: f.name, amount, discount, dueDate: f.dueDate, status, createdAt: addDays(f.dueDate, -30),
-          payments: settled || partial
-            ? { create: { institutionId, amount: settled ? net : net / 2, method: pick(["BANK_TRANSFER", "CASH", "DEMO_SANDBOX"] as const), receiptNo: `R-${year}-${String(receipt++).padStart(5, "0")}`, paidAt, recordedById: admin.id } }
-            : undefined,
-        },
-      });
+      const feeId = randomUUID();
+      fees.push({ id: feeId, institutionId, studentId: s.id, feeStructureId: f.id, title: f.name, amount, discount, dueDate: f.dueDate, status, createdAt: addDays(f.dueDate, -30) });
+      if (settled || partial) {
+        payments.push({
+          feeId, institutionId, amount: settled ? net : net / 2, method: pick(["BANK_TRANSFER", "CASH", "DEMO_SANDBOX"] as const),
+          receiptNo: `R-${year}-${String(receipt++).padStart(5, "0")}`, paidAt, recordedById: admin.id,
+        });
+      }
     }
   }
+  await db.fee.createMany({ data: fees });
+  await db.payment.createMany({ data: payments });
 
   // ── Scholarships: fictional programmes, flagged as demo data in the interface ──
   const scholarships = [];
@@ -419,23 +434,23 @@ async function main() {
       ["AWARD", "Best speaker, junior debate", "Won the final round on city transport.", "City schools debate (demo)", -55, true],
     ]],
   ];
-  for (const [i, headline, bio, skills, items] of portfolios) {
-    await db.studentPortfolio.create({
+  await inParallel(portfolios.map(([i, headline, bio, skills, items]) =>
+    db.studentPortfolio.create({
       data: {
         studentId: students[i].id, headline, bio, skills,
         items: { create: items.map(([type, title, description, issuer, offset, verified]) => ({ type, title, description, issuer, date: addDays(today, offset), verifiedById: verified ? teachers[i % 5].userId : null })) },
       },
-    });
-  }
+    })));
 
   // ── Support snapshots: the real engine, run as of each of the last eight weeks ──
   const ids = students.map((s) => s.id);
-  let latest = new Map<string, Awaited<ReturnType<typeof assessStudents>> extends Map<string, infer R> ? R : never>();
-  for (let week = 7; week >= 0; week--) {
+  const weekly = await Promise.all([7, 6, 5, 4, 3, 2, 1, 0].map(async (week) => {
     const date = addDays(today, -7 * week);
-    latest = await assessStudents(ids, date);
-    await saveSnapshots(latest, date);
-  }
+    const scores = await assessStudents(ids, date);
+    await saveSnapshots(scores, date);
+    return scores;
+  }));
+  const latest = weekly[7];
 
   // ── Interventions ──
   const support = [...latest].filter(([id]) => id !== maya.id).sort((a, b) => b[1].score - a[1].score).slice(0, 2);
@@ -459,12 +474,12 @@ async function main() {
   // ── Learning plan for the demo student ──
   const mayaResult = latest.get(maya.id);
   if (mayaResult) {
-    const papers = await db.examPaper.findMany({ where: { classSubject: { classId: maya.cls.id }, examination: { status: "SCHEDULED" } }, include: { classSubject: true } });
+    const upcoming = await db.examPaper.findMany({ where: { classSubject: { classId: maya.cls.id }, examination: { status: "SCHEDULED" } }, include: { classSubject: true } });
     const plan = buildPlan({
       goal: "Get Mathematics and Physics back above 70% by the term final", hoursPerWeek: 5, weeks: 4, focus: [], carryOver: [], locale: "en",
       subjects: subjects.map((s) => {
         const weak = mayaResult.weakSubjects.find((w) => w.name === s.name);
-        const exam = papers.find((p) => p.classSubject.subjectId === s.id);
+        const exam = upcoming.find((p) => p.classSubject.subjectId === s.id);
         return { id: s.id, name: s.name, percent: weak?.percent ?? 72, change: weak?.change ?? 0, examInDays: exam ? daysBetween(today, exam.date) : null };
       }),
       weakTopics: mayaResult.weakTopics,

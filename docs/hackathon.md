@@ -85,7 +85,7 @@ This compares with the general category, not a named product.
 | 4:20 | Sign out, **Institution administrator**, Institution insights | "Leaders see patterns by class, with evidence." |
 | 4:45 | Settings, high contrast | "It should work for everyone. Notice sooner. Help earlier." |
 
-**If something breaks.** The demo needs no internet. Restart with `npm run demo -- --prod`. If the data looks odd, run `npm run db:seed`. As a last resort, use the pictures in `public/product`.
+**If something breaks.** With `.env` pointing at Neon, the demo needs internet. For an offline fallback, switch `DATABASE_URL` to the local database line kept in `.env`, empty `DIRECT_URL`, and run `npm run setup` beforehand. Restart with `npm run demo -- --prod`. If the data looks odd, run `npm run db:seed`. As a last resort, use the pictures in `public/product`.
 
 ## Questions judges may ask
 
@@ -103,7 +103,7 @@ This compares with the general category, not a named product.
 
 **What if the AI is wrong or down?** Structured replies are checked against a schema. On any failure the rules answer instead. AI text never writes a grade or a record on its own.
 
-**How do you keep schools apart?** Each query starts from a filter for the school and the role. Tests run a second school and try to cross over, with real ids. Row-level security also closes Supabase's public API.
+**How do you keep schools apart?** Each query starts from a filter for the school and the role. Tests run a second school and try to cross over, with real ids. Row-level security also keeps the host's public data API closed.
 
 **Is it GDPR or FERPA compliant?** Compliance belongs to a school's whole practice, so no software can claim it alone. We built the parts software can offer: least access, audit log, no names to the AI provider. The assessment, consent and contracts still have to be done.
 
