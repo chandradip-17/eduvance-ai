@@ -1,0 +1,212 @@
+@import "tailwindcss";
+
+/* ── Tokens. Violet (--ai) is reserved for content produced by the AI engine. ── */
+:root {
+  color-scheme: light;
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --sunken: #f1f5f9;
+  --ink: #101828;
+  --muted: #475467;
+  --line: #e2e8f0;
+  --control-line: #8693a8;
+  --primary: #2563eb;
+  --primary-hover: #1d4fd0;
+  --primary-soft: #eaf1ff;
+  --link: #1d4ed8;
+  --ai: #7c3aed;
+  --ai-ink: #6d28d9;
+  --ai-soft: #f5f2ff;
+  --good: #16a34a;
+  --good-ink: #146c36;
+  --good-soft: #e9f8ef;
+  --warn: #f59e0b;
+  --warn-ink: #92400e;
+  --warn-soft: #fff6e3;
+  --bad: #dc2626;
+  --bad-ink: #b42318;
+  --bad-soft: #fef1f0;
+  --rail: #101828;
+  --rail-ink: #cbd5e6;
+  --rail-active: #22304a;
+  --chart-1: #2563eb;
+  --chart-2: #f59e0b;
+  --chart-3: #7c3aed;
+  --chart-4: #0d9488;
+  --chart-muted: #b4c0d3;
+  --grid: #e7ecf3;
+  --shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 6px 20px -8px rgb(16 24 40 / 0.1);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b1120;
+  --surface: #111827;
+  --sunken: #1a2436;
+  --ink: #f1f5f9;
+  --muted: #a9b5c9;
+  --line: #27344a;
+  --control-line: #6b7a93;
+  --primary-hover: #1d4fd0;
+  --primary-soft: #182a50;
+  --link: #8fb4ff;
+  --ai: #9887ef;
+  --ai-ink: #c4b8ff;
+  --ai-soft: #231d3f;
+  --good-ink: #6fdc97;
+  --good-soft: #12301f;
+  --warn-ink: #fbc558;
+  --warn-soft: #35260a;
+  --bad: #ef5350;
+  --bad-ink: #ff9d96;
+  --bad-soft: #3b1816;
+  --rail: #0a0f1c;
+  --chart-1: #4b83f5;
+  --chart-2: #d28e05;
+  --chart-3: #9887ef;
+  --chart-4: #00a888;
+  --chart-muted: #4a5a75;
+  --grid: #223047;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+}
+:root[data-theme="contrast"] {
+  --bg: #ffffff;
+  --sunken: #ffffff;
+  --ink: #000000;
+  --muted: #1f2937;
+  --line: #000000;
+  --control-line: #000000;
+  --primary: #0037a5;
+  --primary-hover: #00246d;
+  --primary-soft: #ffffff;
+  --link: #0037a5;
+  --ai: #4c1d95;
+  --ai-ink: #4c1d95;
+  --ai-soft: #ffffff;
+  --good-ink: #064e24;
+  --good-soft: #ffffff;
+  --warn-ink: #5f2a04;
+  --warn-soft: #ffffff;
+  --bad: #991b1b;
+  --bad-ink: #7f1414;
+  --bad-soft: #ffffff;
+  --rail: #000000;
+  --rail-ink: #ffffff;
+  --rail-active: #333333;
+  --chart-1: #0037a5;
+  --chart-2: #b45309;
+  --chart-3: #4c1d95;
+  --chart-4: #065f56;
+  --chart-muted: #6b7280;
+  --grid: #9ca3af;
+  --shadow: none;
+}
+:root[data-text="large"] { font-size: 112.5%; }
+:root[data-text="larger"] { font-size: 125%; }
+:root[data-text="largest"] { font-size: 150%; }
+
+@theme inline {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-control: var(--control-line);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-link: var(--link);
+  --color-ai: var(--ai);
+  --color-ai-ink: var(--ai-ink);
+  --color-ai-soft: var(--ai-soft);
+  --color-good: var(--good);
+  --color-good-ink: var(--good-ink);
+  --color-good-soft: var(--good-soft);
+  --color-warn: var(--warn);
+  --color-warn-ink: var(--warn-ink);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-ink: var(--bad-ink);
+  --color-bad-soft: var(--bad-soft);
+  --color-rail: var(--rail);
+  --color-rail-ink: var(--rail-ink);
+  --color-rail-active: var(--rail-active);
+  --shadow-card: var(--shadow);
+  --font-sans: var(--font-body), "Nirmala UI", "Noto Sans Devanagari", "Noto Sans Bengali", system-ui, sans-serif;
+  --font-display: var(--font-heading), var(--font-body), "Nirmala UI", "Noto Sans Devanagari", "Noto Sans Bengali", system-ui, sans-serif;
+  --radius-card: 0.875rem;
+  --radius-control: 0.5rem;
+}
+
+@layer base {
+  html, body { overflow-x: clip; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 650; letter-spacing: -0.015em; line-height: 1.2; text-wrap: balance; overflow-wrap: break-word; }
+  :lang(hi), :lang(bn) { letter-spacing: 0; }
+  :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+  .on-rail :focus-visible { outline-color: #9dbdff; }
+  button, a, select, label, summary { -webkit-tap-highlight-color: transparent; }
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary, select { cursor: pointer; }
+  ::selection { background: var(--primary); color: #fff; }
+  :root[data-theme="contrast"] main a:not([data-button]) { text-decoration: underline; }
+}
+
+@utility tabular { font-variant-numeric: tabular-nums; }
+@utility card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow); }
+
+/* Data tables become labelled blocks on small screens instead of scrolling sideways. */
+@media (max-width: 47.99rem) {
+  table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; width: 100%; }
+  table.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  table.stack tr { padding: 0.75rem 1rem; border-bottom: 1px solid var(--line); }
+  table.stack td { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 0.25rem 0; text-align: end; border: 0; }
+  table.stack td::before { content: attr(data-label); color: var(--muted); font-size: 0.8125rem; text-align: start; flex: none; }
+  table.stack td:first-child { font-size: 1rem; }
+  table.stack td:first-child::before { content: none; }
+}
+
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes pulse-soft { 50% { opacity: 0.5; } }
+@utility animate-rise { animation: rise 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }
+@utility animate-wait { animation: pulse-soft 1.6s ease-in-out infinite; }
+
+/* Markdown replies from the assistant */
+.prose-chat > * + * { margin-top: 0.75rem; }
+.prose-chat h3, .prose-chat h2, .prose-chat h1 { font-size: 1.0625rem; }
+.prose-chat ul { list-style: disc; padding-inline-start: 1.25rem; }
+.prose-chat ol { list-style: decimal; padding-inline-start: 1.5rem; }
+.prose-chat li + li { margin-top: 0.3rem; }
+.prose-chat a { color: var(--link); text-decoration: underline; }
+.prose-chat code { background: var(--sunken); border-radius: 4px; padding: 0.1em 0.35em; font-size: 0.9em; }
+.prose-chat pre { background: var(--sunken); border-radius: 8px; padding: 0.75rem 1rem; overflow-x: auto; }
+.prose-chat pre code { padding: 0; }
+.prose-chat table { border-collapse: collapse; display: block; overflow-x: auto; }
+.prose-chat th, .prose-chat td { border: 1px solid var(--line); padding: 0.35rem 0.6rem; text-align: start; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; }
+  .card { box-shadow: none; break-inside: avoid; }
+}
+
+/* Register choices. The chosen state shows as a filled pill plus weight, not colour alone. */
+.mark {
+  position: relative; display: inline-flex; height: 2.25rem; cursor: pointer; align-items: center; border: 1px solid var(--line); border-radius: 0.5rem;
+  padding-inline: 0.75rem; color: var(--muted); font-size: 0.875rem; font-weight: 500;
+}
+.mark:hover { background: var(--sunken); }
+.mark:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.mark:has(input:checked) { border-color: currentColor; font-weight: 700; box-shadow: inset 0 0 0 1px currentColor; }
+.mark[data-mark="PRESENT"]:has(input:checked) { background: var(--good-soft); color: var(--good-ink); }
+.mark[data-mark="LATE"]:has(input:checked) { background: var(--warn-soft); color: var(--warn-ink); }
+.mark[data-mark="ABSENT"]:has(input:checked) { background: var(--bad-soft); color: var(--bad-ink); }
+.mark[data-mark="EXCUSED"]:has(input:checked) { background: var(--primary-soft); color: var(--link); }
